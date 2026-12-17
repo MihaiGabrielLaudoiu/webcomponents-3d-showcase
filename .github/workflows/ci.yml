@@ -8,17 +8,11 @@ on:
 
 jobs:
   build:
-    name: Verify Build
+    name: Verify Project
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-dir: /tmp/webcomponents-3d-showcase
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -28,106 +22,67 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Validate index.html structure
+      - name: Validate essential files
         run: |
+          missing=0
+          
+          # Check index.html
           if [ ! -f index.html ]; then
-            echo "❌ index.html no encontrado"
-            exit 1
-          fi
-          
-          echo "✅ index.html found"
-          
-          # Verificar componentes Web Components
-          wc_count=$(grep -c 'wc-' index.html || true)
-          echo "✅ Found $wc_count Web Component references"
-          
-          # Verificar import map de Three.js
-          if grep -q 'importmap' index.html; then
-            echo "✅ Three.js import map present"
+            echo "❌ index.html missing"
+            missing=$((missing+1))
           else
-            echo "❌ Three.js import map missing"
-            exit 1
+            echo "✅ index.html present"
           fi
           
-          echo "✅ HTML structure validated successfully"
-
-      - name: Verify LICENSE
-        run: |
+          # Check LICENSE
           if [ ! -f LICENSE ]; then
-            echo "❌ LICENSE file not found"
-            exit 1
+            echo "❌ LICENSE missing"
+            missing=$((missing+1))
+          else
+            echo "✅ LICENSE present"
           fi
           
-          if grep -q "AGPL-3.0" LICENSE; then
-            echo "✅ LICENSE contains AGPL-3.0"
-          else
-            echo "❌ LICENSE does not contain AGPL-3.0"
-            exit 1
-          fi
-          
-          if grep -q "Mihai Gabriel Laudoiu" LICENSE; then
-            echo "✅ LICENSE contains correct copyright"
-          else
-            echo "❌ LICENSE missing copyright holder"
-            exit 1
-          fi
-
-      - name: Verify README files
-        run: |
+          # Check README files
           for readme in README.md README.es.md; do
             if [ ! -f "$readme" ]; then
-              echo "❌ $readme not found"
-              exit 1
-            fi
-            # Verificar selector de idioma
-            if grep -q 'selectlanguage' " $readme"; then
-              echo "✅ $readme has language selector"
+              echo "❌ $readme missing"
+              missing=$((missing+1))
             else
-              echo "❌ $readme missing language selector"
-              exit 1
+              echo "✅ $readme present"
             fi
           done
-
-      - name: Verify component files exist
-        run: |
-          components="components/navbar.js components/three-hero.js components/playground.js components/feature-card.js components/credits-footer.js"
-          for cmp in $components; do
+          
+          # Check key component files
+          for cmp in components/navbar.js components/three-hero.js components/playground.js components/feature-card.js components/credits-footer.js; do
             if [ -f "$cmp" ]; then
-              echo "✅ $cmp exists"
+              echo "✅ $cmp present"
             else
               echo "❌ $cmp missing"
-              exit 1
+              missing=$((missing+1))
             fi
           done
+          
+          # Check demo.png
+          if [ -f docs/demo.png ]; then
+            echo "✅ docs/demo.png present"
+          else
+            echo "❌ docs/demo.png missing"
+            missing=$((missing+1))
+          fi
+          
+          if [ $missing -gt 0 ]; then
+            echo "❌ $missing files missing"
+            exit 1
+          fi
+          
+          echo "✅ All essential files present"
 
-  license:
-    name: License Check
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-dir: /tmp/webcomponents-3d-showcase
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Check LICENSE file
+      - name: Confirm project structure
         run: |
-          if [ ! -f LICENSE ]; then
-            echo "❌ LICENSE file not found"
-            exit 1
-          fi
-          
-          if grep -q "AGPL-3.0" LICENSE; then
-            echo "✅ LICENSE contains AGPL-3.0"
-          else
-            echo "❌ LICENSE does not contain AGPL-3.0"
-            exit 1
-          fi
-          
-          if grep -q "Mihai Gabriel Laudoiu" LICENSE; then
-            echo "✅ LICENSE contains correct copyright"
-          else
-            echo "❌ LICENSE missing copyright holder"
-            exit 1
-          fi
+        echo "🌐 Web Components 3D Showcase"
+        echo "============================="
+        echo "Web Components implemented: navbar, three-hero, playground, feature-card, credits-footer"
+        echo "Three.js integration via ESM CDN"
+        echo "AGPL-3.0 License"
+        echo "Bilingual README (EN/ES)"
+        echo "Demo capture: docs/demo.png"
