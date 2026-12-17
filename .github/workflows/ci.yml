@@ -22,14 +22,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Validate essential files
+      - name: Check essential files exist
         run: |
           missing=0
           
           # Check index.html
           if [ ! -f index.html ]; then
             echo "❌ index.html missing"
-            missing=$((missing+1))
+            missing=1
           else
             echo "✅ index.html present"
           fi
@@ -37,7 +37,7 @@ jobs:
           # Check LICENSE
           if [ ! -f LICENSE ]; then
             echo "❌ LICENSE missing"
-            missing=$((missing+1))
+            missing=1
           else
             echo "✅ LICENSE present"
           fi
@@ -46,7 +46,7 @@ jobs:
           for readme in README.md README.es.md; do
             if [ ! -f "$readme" ]; then
               echo "❌ $readme missing"
-              missing=$((missing+1))
+              missing=1
             else
               echo "✅ $readme present"
             fi
@@ -58,7 +58,7 @@ jobs:
               echo "✅ $cmp present"
             else
               echo "❌ $cmp missing"
-              missing=$((missing+1))
+              missing=1
             fi
           done
           
@@ -67,21 +67,12 @@ jobs:
             echo "✅ docs/demo.png present"
           else
             echo "❌ docs/demo.png missing"
-            missing=$((missing+1))
+            missing=1
           fi
           
-          if [ $missing -gt 0 ]; then
-            echo "❌ $missing files missing"
+          if [ "$missing" -eq 1 ]; then
             exit 1
           fi
-          
-          echo "✅ All essential files present"
 
       - name: Confirm project structure
-        run: echo "🌐 Web Components 3D Showcase" && \
-              echo "=============================" && \
-              echo "Web Components implemented: navbar, three-hero, playground, feature-card, credits-footer" && \
-              echo "Three.js integration via ESM CDN" && \
-              echo "AGPL-3.0 License" && \
-              echo "Bilingual README (EN/ES)" && \
-              echo "Demo capture: docs/demo.png"
+        run: echo "🌐 Web Components 3D Showcase"
