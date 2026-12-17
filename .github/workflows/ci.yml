@@ -78,11 +78,10 @@ jobs:
           echo "✅ All essential files present"
 
       - name: Confirm project structure
-        run: |
-        echo "🌐 Web Components 3D Showcase"
-        echo "============================="
-        echo "Web Components implemented: navbar, three-hero, playground, feature-card, credits-footer"
-        echo "Three.js integration via ESM CDN"
-        echo "AGPL-3.0 License"
-        echo "Bilingual README (EN/ES)"
-        echo "Demo capture: docs/demo.png"
+        run: echo "🌐 Web Components 3D Showcase" && \
+              echo "=============================" && \
+              echo "Web Components implemented: navbar, three-hero, playground, feature-card, credits-footer" && \
+              echo "Three.js integration via ESM CDN" && \
+              echo "AGPL-3.0 License" && \
+              echo "Bilingual README (EN/ES)" && \
+              echo "Demo capture: docs/demo.png"
