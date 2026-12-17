@@ -1,213 +1,165 @@
 /**
- * wc-navbar - Top navigation bar with live state
- * Web Component con Shadow DOM, observedAttributes y CustomEvents
- * Inspirado en: DAW-MaestreCalatrava/WebComponents
+ * wc-navbar - Barra de navegación con estado en vivo
  */
-
 class Navbar extends HTMLElement {
   constructor() {
     super();
-
-    // Observar cambios de atributos para actualizar el estado
-    this.observedAttributes = ['accent-color', 'show-status'];
-
-    // Crear Shadow DOM abierto para encapsular la estructura y estilos
+    this._state = { accentColor: '#38bdf8', showStatus: true };
     this.attachShadow({ mode: 'open' });
-
-    // Estado interno
-    this._state = {
-      isActive: true,
-      lastUpdate: new Date().toLocaleTimeString(),
-    };
-
-    // Renderizar inicialmente
-    this.render();
+    this._render();
   }
 
-  // Atributos que el componente observará para cambios reactivos
   static get observedAttributes() {
     return ['accent-color', 'show-status'];
   }
 
-  // Responder a cambios de atributos observados
   attributeChangedCallback(name, oldValue, newValue) {
-    if (oldValue !== newValue) {
-      if (name === 'accent-color') {
-        this._state.accentColor = newValue || '#00d4aa';
-      } else if (name === 'show-status') {
-        this._state.showStatus = newValue !== 'false';
-      }
-      this.render();
-    }
+    if (oldValue === newValue) return;
+    if (name === 'accent-color') this._state.accentColor = newValue || '#38bdf8';
+    else if (name === 'show-status') this._state.showStatus = newValue !== 'false';
+    this._render();
   }
 
-  // Ejecutarse cuando el elemento se conecta al DOM
   connectedCallback() {
-    this.render();
-    this._setupEventListeners();
+    if (!this.shadowRoot.querySelector('.navbar')) this._render();
+    this._bind();
   }
 
-  // Ejecutarse cuando el elemento se desconecta del DOM
-  disconnectedCallback() {
-    this._cleanupEventListeners();
-  }
+  disconnectedCallback() {}
 
-  // Renderizar el componente Shadow DOM
-  render() {
-    const accentColor = this._state.accentColor || '#00d4aa';
-    const showStatus = this._state.showStatus !== false;
-
+  _render() {
+    const showStatus = this._state.showStatus;
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
-          font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+          font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
         }
-
         .navbar {
-          background: linear-gradient(135deg, var(--bg-secondary), var(--bg));
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
-          border-bottom: 1px solid var(--border);
-          padding: 1rem 1.5rem;
+          position: sticky;
+          top: 0;
+          z-index: 50;
+          background: rgba(11, 16, 23, 0.78);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border-bottom: 1px solid rgba(148, 163, 184, 0.14);
         }
-
         .navbar-content {
-          max-width: 1200px;
+          max-width: 1160px;
           margin: 0 auto;
+          padding: 12px 20px;
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 16px;
           flex-wrap: wrap;
-          gap: 1rem;
         }
-
         .nav-brand {
-          font-size: 1.25rem;
-          font-weight: bold;
-          color: var(--fg);
-          text-decoration: none;
-          display: flex;
+          display: inline-flex;
           align-items: center;
-          gap: 0.5rem;
+          gap: 9px;
+          color: #f8fafc;
+          text-decoration: none;
+          font-weight: 700;
+          font-size: 15px;
+          letter-spacing: -0.01em;
         }
-
-        .nav-brand span {
-          color: var(--accent);
+        .brand-mark {
+          display: grid;
+          place-items: center;
+          width: 30px;
+          height: 30px;
+          border-radius: 9px;
+          background: linear-gradient(135deg, var(--accent, #38bdf8), #a78bfa);
+          color: #06121f;
+          font-size: 12px;
+          font-weight: 800;
+          letter-spacing: 0.02em;
         }
-
+        .brand-sub { color: #94a3b8; font-weight: 500; }
         .nav-links {
           display: flex;
-          gap: 1rem;
+          gap: 4px;
           align-items: center;
         }
-
         .nav-link {
-          position: relative;
-          color: var(--muted);
+          color: #94a3b8;
           text-decoration: none;
-          font-size: 0.875rem;
-          padding: 0.5rem 1rem;
-          border-radius: 6px;
-          transition: all 0.3s ease;
+          font-size: 13px;
+          font-weight: 500;
+          padding: 7px 12px;
+          border-radius: 8px;
+          transition: color 0.2s ease, background 0.2s ease;
         }
-
         .nav-link:hover {
-          color: var(--fg);
-          background: rgba(0, 212, 170, 0.1);
+          color: #f8fafc;
+          background: rgba(148, 163, 184, 0.1);
         }
-
-        .nav-link.active {
-          color: var(--bg);
-          background: var(--accent);
-        }
-
+        .nav-right { display: flex; align-items: center; gap: 12px; }
         .status-indicator {
-          display: flex;
+          display: inline-flex;
           align-items: center;
-          gap: 0.5rem;
-          padding: 0.5rem 1rem;
-          background: rgba(0, 212, 170, 0.1);
-          border-radius: 20px;
-          font-size: 0.75rem;
-          color: var(--accent);
+          gap: 7px;
+          padding: 6px 11px;
+          border-radius: 999px;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--accent, #38bdf8);
+          background: rgba(56, 189, 248, 0.1);
+          border: 1px solid rgba(56, 189, 248, 0.25);
         }
-
         .dot {
-          width: 8px;
-          height: 8px;
+          width: 7px;
+          height: 7px;
           border-radius: 50%;
-          background: var(--accent);
+          background: #34d399;
+          box-shadow: 0 0 8px #34d399;
           animation: pulse 2s ease-in-out infinite;
         }
-
         @keyframes pulse {
           0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
+          50% { opacity: 0.4; }
         }
-
-        /* Responsive */
         @media (max-width: 640px) {
-          .nav-links {
-            display: none;
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: var(--bg-secondary);
-            border-top: 1px solid var(--border);
-            padding: 1rem;
-            flex-direction: column;
-            gap: 0.5rem;
-          }
-
-          .nav-links.active {
-            display: flex;
-          }
+          .nav-links { display: none; }
+          .brand-sub { display: none; }
         }
       </style>
-
       <div class="navbar">
-        <div class="nav-content">
-          <a href="#!" class="nav-brand">
-            <span>MGL</span>
+        <div class="navbar-content">
+          <a href="#inicio" class="nav-brand">
+            <span class="brand-mark">MGL</span>
             <span>WebComponents 3D</span>
+            <span class="brand-sub">showcase</span>
           </a>
-
-          <nav class="nav-links">
-            <a href="#hero" class="nav-link">Inicio</a>
-            <a href="#features" class="nav-link">Features</a>
+          <nav class="nav-links" aria-label="Navegación principal">
+            <a href="#inicio" class="nav-link">Inicio</a>
             <a href="#playground" class="nav-link">Playground</a>
+            <a href="#features" class="nav-link">Features</a>
           </nav>
-        </div>
-
-        <div class="status-indicator">
-          <span class="dot"></span>
-          <span id="status-text">En línea</span>
+          ${showStatus ? `
+          <div class="status-indicator">
+            <span class="dot"></span>
+            <span id="status-text">Web Components activos</span>
+          </div>` : ''}
         </div>
       </div>
     `;
   }
 
-  // Configurar event listeners
-  _setupEventListeners() {
-    // Hacer el componente interactivo
-    const navLinks = this.shadowRoot.querySelectorAll('.nav-link');
-    navLinks.forEach(link => {
-      link.addEventListener('click', (e) => {
+  _bind() {
+    this.shadowRoot.querySelectorAll('.nav-link').forEach(link => {
+      link.addEventListener('click', () => {
         this.dispatchEvent(new CustomEvent('navigate', {
           detail: { target: link.getAttribute('href') },
           bubbles: true,
-          composed: true
+          composed: true,
         }));
       });
     });
   }
-
-  _cleanupEventListeners() {
-    // Limpiar listeners cuando el componente se desconecta
-  }
 }
 
-// Registrar el componente personalizado
-customElements.define('wc-navbar', Navbar);
+if (!customElements.get('wc-navbar')) {
+  customElements.define('wc-navbar', Navbar);
+}

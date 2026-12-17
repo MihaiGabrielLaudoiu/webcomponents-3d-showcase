@@ -1,236 +1,109 @@
 /**
- * Unit tests for the Web Components 3D Showcase
- * Verifica que index.html carga sin errores, registra customElements,
- * responde a cambios de atributos y no rompe sin red
+ * Unit tests estáticos (Node test runner, sin dependencias externas)
+ * Verifica estructura, Three.js local, licencia AGPL y slots de las tarjetas.
  */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
-describe('WebComponents 3D Showcase - Unit Tests', () => {
-  let originalConsoleError;
-  let originalFetch;
+const root = path.resolve(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(root, rel));
 
-  beforeAll(() => {
-    // Guardar referencias originales
-    originalConsoleError = console.error;
-    originalFetch = global.fetch;
+test('todos los ficheros esenciales existen', () => {
+  for (const file of [
+    'index.html',
+    'LICENSE',
+    'README.md',
+    'README.es.md',
+    'vendor/three/three.module.min.js',
+    'components/navbar.js',
+    'components/three-hero.js',
+    'components/playground.js',
+    'components/feature-card.js',
+    'components/credits-footer.js',
+    'docs/demo.png',
+  ]) {
+    assert.ok(exists(file), `falta ${file}`);
+  }
+});
 
-    // Silenciar console.error durante tests para evitar ruido
-    console.error = () => {};
-  });
+test('Three.js se sirve localmente desde vendor/ y no hay CDNs externos', () => {
+  const html = read('index.html');
+  const hero = read('components/three-hero.js');
+  assert.match(hero, /from\s+['"]\.\.\/vendor\/three\/three\.module\.min\.js['"]/);
+  assert.ok(fs.statSync(path.join(root, 'vendor/three/three.module.min.js')).size > 500000);
+  assert.ok(!/cdn\.tailwindcss\.com/.test(html), 'no debe depender de Tailwind CDN');
+  assert.ok(!/unpkg\.com|cdn\.jsdelivr\.net|cdnjs\./.test(html + hero), 'no debe depender de CDNs');
+});
 
-  afterAll(() => {
-    // Restaurar console.error
-    console.error = originalConsoleError;
-    global.fetch = originalFetch;
-  });
+test('index.html define los 5 custom elements y los módulos locales', () => {
+  const html = read('index.html');
+  for (const tag of ['wc-navbar', 'wc-three-hero', 'wc-playground', 'wc-feature-card', 'wc-credits-footer']) {
+    assert.ok(html.includes(`<${tag}`), `falta <${tag}>`);
+  }
+  for (const cmp of ['navbar', 'three-hero', 'playground', 'feature-card', 'credits-footer']) {
+    assert.ok(html.includes(`src="./components/${cmp}.js"`), `falta script de ${cmp}`);
+  }
+});
 
-  beforeEach(() => {
-    // Limpiar DOM antes de cada test
-    document.body.innerHTML = '';
-  });
+test('wc-three-hero tiene escena rica: luces, partículas >= 600, geometrías y parallax', () => {
+  const hero = read('components/three-hero.js');
+  for (const token of ['TorusKnotGeometry', 'IcosahedronGeometry', 'OctahedronGeometry', 'DirectionalLight', 'PointLight', 'TorusGeometry', 'PointsMaterial', 'pointermove', 'requestAnimationFrame', 'FPS']) {
+    assert.ok(hero.includes(token), `three-hero debe incluir ${token}`);
+  }
+  const countMatch = hero.match(/const count = Math\.round\((\d+) \+ this\._particleDensity \* (\d+)\)/);
+  assert.ok(countMatch, 'debe calcular el número de partículas');
+  assert.ok(Number(countMatch[1]) >= 600, 'mínimo 600 partículas');
+});
 
-  describe('Custom Elements Registration', () => {
-    test('wc-navbar se registra como custom element', () => {
-      // Verificar que el elemento está definido
-      expect(customElements.get('wc-navbar')).toBeDefined();
-    });
+test('wc-playground usa swatches, geometría y wireframe (sin input color a ancho completo)', () => {
+  const pg = read('components/playground.js');
+  assert.ok(pg.includes('swatch'), 'debe tener swatches de color');
+  assert.ok(pg.includes("data-geometry"), 'debe tener selector de geometría');
+  assert.ok(pg.includes('TorusKnot') && pg.includes('Icosahedron') && pg.includes('Octahedron'));
+  assert.ok(pg.includes('wireframe-toggle'));
+  const css = pg.slice(pg.indexOf('<style>'), pg.indexOf('</style>'));
+  assert.ok(!/color-picker\s*\{[^}]*width:\s*100%/.test(css), 'el input color no debe medir 100%');
+});
 
-    test('wc-three-hero se registra como custom element', () => {
-      expect(customElements.get('wc-three-hero')).toBeDefined();
-    });
+test('wc-feature-card slots coinciden con index.html', () => {
+  const html = read('index.html');
+  const card = read('components/feature-card.js');
+  const slotNames = [...card.matchAll(/<slot\s+name="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(slotNames.sort(), ['code', 'description', 'icon', 'title']);
+  const tags = [...html.matchAll(/<wc-feature-card[\s\S]*?<\/wc-feature-card>/g)].map(m => m[0]);
+  assert.equal(tags.length, 6, 'deben existir 6 tarjetas');
+  for (const tag of tags) {
+    for (const name of ['icon', 'title', 'description', 'code']) {
+      assert.ok(tag.includes(`slot="${name}"`), `tarjeta sin slot ${name}`);
+    }
+  }
+});
 
-    test('wc-playground se registra como custom element', () => {
-      expect(customElements.get('wc-playground')).toBeDefined();
-    });
+test('wc-credits-footer enlaza al repositorio de referencia con alto contraste', () => {
+  const footer = read('components/credits-footer.js');
+  assert.ok(footer.includes('https://github.com/DAW-MaestreCalatrava/WebComponents'));
+  assert.ok(footer.includes('#0b1017'));
+  assert.ok(footer.includes('#38bdf8'));
+  assert.ok(footer.includes('#e2e8f0'));
+});
 
-    test('wc-feature-card se registra como custom element', () => {
-      expect(customElements.get('wc-feature-card')).toBeDefined();
-    });
+test('LICENSE contiene el texto completo oficial de GNU AGPL-3.0', () => {
+  const license = read('LICENSE');
+  assert.ok(license.includes('GNU AFFERO GENERAL PUBLIC LICENSE'));
+  assert.ok(license.includes('Version 3, 19 November 2007'));
+  assert.ok(license.includes('END OF TERMS AND CONDITIONS'));
+  assert.ok(license.length > 30000, 'el texto completo de la licencia es extenso');
+});
 
-    test('wc-credits-footer se registra como custom element', () => {
-      expect(customElements.get('wc-credits-footer')).toBeDefined();
-    });
-
-    test('Todos los custom elements se registran sin errores', () => {
-      const elements = [
-        'wc-navbar',
-        'wc-three-hero',
-        'wc-playground',
-        'wc-feature-card',
-        'wc-credits-footer'
-      ];
-
-      elements.forEach(name => {
-        expect(customElements.get(name)).toBeDefined();
-      });
-    });
-  });
-
-  describe('Index HTML Loading', () => {
-    test('index.html carga sin errores de consola', () => {
-      // Cargar el index.html y verificar que no hay errores
-      return fetch('/index.html')
-        .then(response => {
-          expect(response.ok).toBe(true);
-          return response.text();
-        })
-        .then(text => {
-          // Verificar que el HTML contiene las estructuras esperadas
-          expect(text).toContain('<wc-navbar>');
-          expect(text).toContain('<wc-three-hero>');
-          expect(text).toContain('<wc-playground>');
-          expect(text).toContain('<wc-feature-card>');
-          expect(text).toContain('<wc-credits-footer>');
-        });
-    });
-
-    test('index.html incluye import map de Three.js', () => {
-      return fetch('/index.html')
-        .then(response => {
-          expect(response.ok).toBe(true);
-          return response.text();
-        })
-        .then(text => {
-          expect(text).toContain('importmap');
-          expect(text).toContain('three');
-        });
-    });
-
-    test('index.html incluye Tailwind CSS CDN', () => {
-      return fetch('/index.html')
-        .then(response => {
-          expect(response.ok).toBe(true);
-          return response.text();
-        })
-        .then(text => {
-          expect(text).toContain('tailwindcss');
-        });
-    });
-  });
-
-  describe('Attribute Observation', () => {
-    test('wc-navbar responde a cambios de atributos', () => {
-      const element = document.createElement('wc-navbar');
-      document.body.appendChild(element);
-
-      // Cambiar atributo accent-color
-      element.setAttribute('accent-color', '#ff0000');
-      
-      // Verificar que el componente maneja el cambio
-      expect(element.hasAttribute('accent-color')).toBe(true);
-      
-      document.body.removeChild(element);
-    });
-
-    test('wc-three-hero responde a cambios de atributos', () => {
-      const element = document.createElement('wc-three-hero');
-      document.body.appendChild(element);
-
-      // Cambiar atributos
-      element.setAttribute('color', '#ff6b6b');
-      element.setAttribute('speed', '2');
-      element.setAttribute('wireframe', 'true');
-
-      expect(element.getAttribute('color')).toBe('#ff6b6b');
-      expect(element.getAttribute('speed')).toBe('2');
-      expect(element.getAttribute('wireframe')).toBe('true');
-
-      document.body.removeChild(element);
-    });
-
-    test('wc-feature-card responde a cambios de atributos', () => {
-      const element = document.createElement('wc-feature-card');
-      document.body.appendChild(element);
-
-      // Cambiar atributos
-      element.setAttribute('titulo', 'Tarjeta de prueba');
-      element.setAttribute('icono', '🎯');
-      element.setAttribute('descripcion', 'Descripción de prueba');
-
-      expect(element.getAttribute('titulo')).toBe('Tarjeta de prueba');
-      expect(element.getAttribute('icono')).toBe('🎯');
-      expect(element.getAttribute('descripcion')).toBe('Descripción de prueba');
-
-      document.body.removeChild(element);
-    });
-  });
-
-  describe('CustomEvents', () => {
-    test('wc-navbar dispara CustomEvent navigate', () => {
-      const element = document.createElement('wc-navbar');
-      document.body.appendChild(element);
-
-      return new Promise(resolve => {
-        element.addEventListener('navigate', (e) => {
-          expect(e.detail).toBeDefined();
-          expect(e.detail.target).toBeDefined();
-          resolve();
-        });
-
-        const link = element.shadowRoot.querySelector('.nav-link');
-        if (link) {
-          link.click();
-        } else {
-          resolve(); // Si no hay links, el test pasa igualmente
-        }
-      });
-    });
-
-    test('wc-playground dispara CustomEvent attributechange', () => {
-      const element = document.createElement('wc-playground');
-      document.body.appendChild(element);
-
-      return new Promise(resolve => {
-        element.addEventListener('attributechange', (e) => {
-          expect(e.detail).toBeDefined();
-          expect(e.detail.attribute).toBeDefined();
-          expect(e.detail.value).toBeDefined();
-          resolve();
-        });
-
-        // Cambiar color
-        const colorInput = element.shadowRoot.querySelector('#accent-color');
-        if (colorInput) {
-          colorInput.value = '#00ff00';
-          colorInput.dispatchEvent(new Event('input'));
-        } else {
-          resolve();
-        }
-      });
-    });
-
-    test('wc-feature-card dispara eventos slot', () => {
-      const element = document.createElement('wc-feature-card');
-      document.body.appendChild(element);
-
-      // Verificar que tiene slot functionality
-      expect(element.shadowRoot.querySelector('slot')).toBeDefined();
-      
-      document.body.removeChild(element);
-    });
-  });
-
-  describe('Network Independence', () => {
-    test('Componentes funcionan sin red (mock fetch)', () => {
-      // Los componentes deberían funcionar aunque fallen llamadas de red
-      const element = document.createElement('wc-navbar');
-      document.body.appendChild(element);
-      
-      // El componente debería cargar aunque fetch falle
-      expect(element.shadowRoot).toBeDefined();
-      
-      document.body.removeChild(element);
-    });
-
-    test('Three.js fallback cuando no hay WebGL', () => {
-      // Este test verifica que el componente Three.js maneja
-      // la falta de WebGL gracefully
-      const element = document.createElement('wc-three-hero');
-      document.body.appendChild(element);
-      
-      // Debería crear el Shadow DOM aunque WebGL no esté disponible
-      expect(element.shadowRoot).toBeDefined();
-      
-      document.body.removeChild(element);
-    });
-  });
+test('docs/demo.png es un PNG real de 1440x900', () => {
+  const png = fs.readFileSync(path.join(root, 'docs/demo.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'cabecera PNG');
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  assert.equal(width, 1440);
+  assert.equal(height, 900);
+  assert.ok(png.length > 50000, 'la captura debe tener contenido real');
 });

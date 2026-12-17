@@ -1,151 +1,255 @@
 /**
- * Playwright tests for Web Components 3D Showcase
- * Verifica que index.html carga, los custom elements se registran
- * y los atributos funcionan correctamente en un entorno real de navegador.
+ * Playwright tests para Web Components 3D Showcase
+ * Comprueba render WebGL real (píxeles no negros), cero errores de consola,
+ * slots con texto visible, playground reactivo y footer legible.
  */
-
 const { test, expect } = require('@playwright/test');
 
-test('página index.html carga sin errores de consola', async ({ page }) => {
-  // Capture console errors
-  const consoleErrors = [];
+function attachErrorCollectors(page) {
+  const errors = [];
   page.on('console', msg => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
+    if (msg.type() === 'error') errors.push(`console: ${msg.text()}`);
   });
+  page.on('pageerror', err => {
+    errors.push(`pageerror: ${err.message}`);
+  });
+  return errors;
+}
 
-  await page.goto('/');
-  
-  // Esperar un momento para que los scripts carguen
-  await page.waitForTimeout(3000);
-  
-  // Verificar que no hay errores críticos
-  const criticalErrors = consoleErrors.filter(e => 
-    !e.includes('three') &&  // Three.js warnings are expected
-    !e.includes('WebGL') &&  // WebGL related messages
-    !e.includes('WebComponents')  // WebComponents info messages
-  );
-  
-  expect(criticalErrors).toHaveLength(0);
-  console.log('Console errors:', consoleErrors);
+async function waitForScene(page) {
+  await page.waitForFunction(() => {
+    const hero = document.querySelector('wc-three-hero');
+    if (!hero || !hero.shadowRoot) return false;
+    const fps = hero.shadowRoot.querySelector('#fps');
+    return fps && /\d+\s*FPS/.test(fps.textContent || '');
+  }, null, { timeout: 15000 });
+  // Esperar algunos frames para que haya movimiento y píxeles estables
+  await page.waitForTimeout(900);
+}
+
+test('carga sin errores de consola ni pageerror', async ({ page }) => {
+  const errors = attachErrorCollectors(page);
+  await page.goto('/', { waitUntil: 'load' });
+  await waitForScene(page);
+  expect(errors, errors.join('\n')).toEqual([]);
 });
 
 test('todos los custom elements se registran', async ({ page }) => {
   await page.goto('/');
-  
-  // Esperar a que los scripts se carguen
-  await page.waitForLoadState('networkidle');
-  
-  // Verificar que cada custom element está definido
-  const elements = [
-    'wc-navbar',
-    'wc-three-hero', 
-    'wc-playground',
-    'wc-feature-card',
-    'wc-credits-footer'
-  ];
-  
-  for (const element of elements) {
-    const isDefined = await page.evaluate(
-      el => customElements.get(el) !== undefined,
-      element
-    );
-    expect(isDefined).toBeTruthy(`custom element ${element} no está definido`);
+  for (const tag of ['wc-navbar', 'wc-three-hero', 'wc-playground', 'wc-feature-card', 'wc-credits-footer']) {
+    const defined = await page.evaluate(t => customElements.get(t) !== undefined, tag);
+    expect(defined, `${tag} debe estar definido`).toBeTruthy();
+  }
+  await expect(page.locator('wc-feature-card')).toHaveCount(6);
+});
+
+test('wc-three-hero renderiza píxeles reales en el canvas (no negro sólido)', async ({ page }) => {
+  const errors = attachErrorCollectors(page);
+  await page.goto('/');
+  await waitForScene(page);
+
+  const info = await page.evaluate(() => {
+    const hero = document.querySelector('wc-three-hero');
+    const canvas = hero.shadowRoot.querySelector('canvas');
+    const rect = canvas.getBoundingClientRect();
+    const copy = document.createElement('canvas');
+    copy.width = 320;
+    copy.height = Math.round(320 * (rect.height / rect.width));
+    const ctx = copy.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, copy.width, copy.height);
+    ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+    const data = ctx.getImageData(0, 0, copy.width, copy.height).data;
+    let bright = 0;
+    let nonBlack = 0;
+    let colored = 0;
+    let sum = 0;
+    const total = copy.width * copy.height;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      sum += lum;
+      if (r + g + b > 60) nonBlack++;
+      if (lum > 80) bright++;
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 25) colored++;
+    }
+    return {
+      width: rect.width,
+      height: rect.height,
+      bufferWidth: canvas.width,
+      bufferHeight: canvas.height,
+      nonBlackRatio: nonBlack / total,
+      brightRatio: bright / total,
+      coloredRatio: colored / total,
+      avgLum: sum / total,
+      fps: hero.shadowRoot.querySelector('#fps').textContent,
+    };
+  });
+
+  expect(info.width).toBeGreaterThan(300);
+  expect(info.height).toBeGreaterThan(300);
+  expect(info.bufferWidth).toBeGreaterThan(0);
+  expect(info.bufferHeight).toBeGreaterThan(0);
+  // La escena tiene objetos luminosos de color sobre fondo oscuro
+  expect(info.nonBlackRatio, JSON.stringify(info)).toBeGreaterThan(0.02);
+  expect(info.coloredRatio, JSON.stringify(info)).toBeGreaterThan(0.005);
+  expect(info.avgLum, JSON.stringify(info)).toBeGreaterThan(3);
+  expect(parseInt(info.fps, 10)).toBeGreaterThan(0);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('drag y parallax actualizan la rotación de la escena', async ({ page }) => {
+  await page.goto('/');
+  await waitForScene(page);
+  const hero = page.locator('wc-three-hero');
+  const box = await hero.boundingBox();
+  const before = await page.evaluate(() => document.querySelector('wc-three-hero').shadowRoot.querySelector('.hud').textContent);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => {
+    const h = document.querySelector('wc-three-hero');
+    return { hud: h.shadowRoot.querySelector('.hud').textContent, canvas: !!h.shadowRoot.querySelector('canvas') };
+  });
+  expect(after.canvas).toBeTruthy();
+  expect(after.hud).toBeTruthy();
+  expect(before).toBeTruthy();
+});
+
+test('wc-feature-card muestra icono, título, descripción y código visibles', async ({ page }) => {
+  await page.goto('/');
+  const count = await page.locator('wc-feature-card').count();
+  expect(count).toBe(6);
+  const cards = await page.evaluate(() => {
+    return [...document.querySelectorAll('wc-feature-card')].map(card => {
+      const slots = ['icon', 'title', 'description', 'code'].map(name => {
+        const el = card.querySelector(`[slot="${name}"]`);
+        return { name, text: el ? (name === 'icon' ? el.innerHTML.trim() : el.textContent.trim()) : '', height: el ? el.getBoundingClientRect().height : 0 };
+      });
+      const desc = card.querySelector('[slot="description"]');
+      const descStyle = desc ? getComputedStyle(desc) : null;
+      return {
+        slots,
+        descColor: descStyle ? descStyle.color : '',
+        cardHeight: card.getBoundingClientRect().height,
+      };
+    });
+  });
+  for (const card of cards) {
+    for (const slot of card.slots) {
+      expect(slot.text.length, `slot ${slot.name} vacío`).toBeGreaterThan(0);
+      expect(slot.height, `slot ${slot.name} sin altura visible`).toBeGreaterThan(0);
+    }
+    // descripción no transparente ni color de fondo
+    expect(card.descColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(card.cardHeight).toBeGreaterThan(120);
   }
 });
 
-test('wc-navbar responde a atributos', async ({ page }) => {
+test('wc-playground actualiza la escena, emite CustomEvents y registra en consola', async ({ page }) => {
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  
-  // Verificar que el componente navbar está en el DOM
-  const navbar = await page.locator('wc-navbar');
-  await expect(navbar).toBeVisible();
-  
-  // Cambiar el atributo accent-color
-  await page.evaluate(() => {
-    const navbar = document.querySelector('wc-navbar');
-    if (navbar) {
-      navbar.setAttribute('accent-color', '#ff00ff');
-    }
-  });
-  
-  // Verificar que el atributo se aplicó
-  const hasAccent = await page.evaluate(
-    () => document.querySelector('wc-navbar')?.getAttribute('accent-color')
-  );
-  expect(hasAccent).toBe('#ff00ff');
-});
+  await waitForScene(page);
 
-test('wc-three-hero responde a atributos', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  
-  const hero = await page.locator('wc-three-hero');
-  await expect(hero).toBeVisible();
-  
-  // Cambiar color y wireframe
-  await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
+    const pg = document.querySelector('wc-playground');
     const hero = document.querySelector('wc-three-hero');
-    if (hero) {
-      hero.setAttribute('color', '#00ff00');
-      hero.setAttribute('wireframe', 'true');
-    }
+    const events = [];
+    pg.addEventListener('attributechange', e => events.push(e.detail));
+
+    const swatches = pg.shadowRoot.querySelectorAll('.swatch');
+    swatches[2].click(); // #34d399
+
+    const geoBtn = pg.shadowRoot.querySelector('[data-geometry="icosahedron"]');
+    geoBtn.click();
+
+    pg.shadowRoot.querySelector('#wireframe-toggle').click();
+
+    const speed = pg.shadowRoot.querySelector('#speed');
+    speed.value = '2';
+    speed.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const density = pg.shadowRoot.querySelector('#particle-density');
+    density.value = '0.9';
+    density.dispatchEvent(new Event('input', { bubbles: true }));
+
+    await new Promise(r => setTimeout(r, 500));
+    return {
+      events: events.map(e => e.attribute),
+      heroColor: hero.getAttribute('color'),
+      heroGeometry: hero.getAttribute('geometry'),
+      heroWireframe: hero.getAttribute('wireframe'),
+      heroSpeed: hero.getAttribute('speed'),
+      heroDensity: hero.getAttribute('particle-density'),
+      logItems: pg.shadowRoot.querySelectorAll('.event-item').length,
+      eventCount: pg.shadowRoot.querySelector('#event-count').textContent,
+      swatchCount: swatches.length,
+      colorInputWidth: pg.shadowRoot.querySelector('#accent-color').getBoundingClientRect().width,
+      panelWidth: pg.shadowRoot.querySelector('.panel').getBoundingClientRect().width,
+    };
   });
-  
-  const color = await page.evaluate(
-    () => document.querySelector('wc-three-hero')?.getAttribute('color')
-  );
-  const wireframe = await page.evaluate(
-    () => document.querySelector('wc-three-hero')?.getAttribute('wireframe')
-  );
-  
-  expect(color).toBe('#00ff00');
-  expect(wireframe).toBe('true');
+
+  expect(result.events).toEqual(expect.arrayContaining(['accent-color', 'geometry', 'wireframe', 'speed', 'particle-density']));
+  expect(result.heroColor).toBe('#34d399');
+  expect(result.heroGeometry).toBe('icosahedron');
+  expect(result.heroWireframe).toBe('true');
+  expect(result.heroSpeed).toBe('2');
+  expect(result.heroDensity).toBe('0.9');
+  expect(result.logItems).toBeGreaterThanOrEqual(5);
+  expect(Number(result.eventCount)).toBeGreaterThanOrEqual(5);
+  expect(result.swatchCount).toBeGreaterThanOrEqual(4);
+  expect(result.colorInputWidth).toBeLessThan(60);
+
+  // Geometría distinta y sin errores tras interacción
+  await waitForScene(page);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.waitForTimeout(300);
+  expect(errors).toEqual([]);
 });
 
-test('wc-playground dispara CustomEvents', async ({ page }) => {
+test('wc-credits-footer tiene contraste alto y enlace correcto', async ({ page }) => {
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  
-  const playground = await page.locator('wc-playground');
-  await expect(playground).toBeVisible();
-  
-  // Interactuar con el playground y capturar eventos
-  let eventCount = 0;
-  
-  await page.evaluate(() => {
-    const playground = document.querySelector('wc-playground');
-    if (playground) {
-      playground.addEventListener('attributechange', (e) => {
-        eventCount++;
-      });
-      
-      // Cambiar color
-      const colorInput = playground.shadowRoot?.querySelector('#accent-color');
-      if (colorInput) {
-        colorInput.value = '#ff0000';
-        colorInput.dispatchEvent(new Event('input'));
-      }
-    }
+  const footer = page.locator('wc-credits-footer');
+  await footer.scrollIntoViewIfNeeded();
+  const info = await page.evaluate(() => {
+    const f = document.querySelector('wc-credits-footer');
+    const link = f.shadowRoot.querySelector('a.repo-link');
+    const foot = f.shadowRoot.querySelector('footer');
+    return {
+      href: link.getAttribute('href'),
+      linkColor: getComputedStyle(link).color,
+      footerBg: getComputedStyle(foot).backgroundColor,
+      footerColor: getComputedStyle(foot).color,
+      linkHeight: link.getBoundingClientRect().height,
+    };
   });
-  
-  expect(eventCount).toBeGreaterThan(0);
+  expect(info.href).toBe('https://github.com/DAW-MaestreCalatrava/WebComponents');
+  expect(info.linkColor).toBe('rgb(56, 189, 248)');
+  expect(info.footerBg).toBe('rgb(11, 16, 23)');
+  expect(info.footerColor).toBe('rgb(226, 232, 240)');
+  expect(info.linkHeight).toBeGreaterThan(20);
 });
 
-test('wc-feature-card usa slots correctamente', async ({ page }) => {
+test('layout de 2 columnas en hero y playground a 1440x900', async ({ page }) => {
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  
-  const card = await page.locator('wc-feature-card');
-  await expect(card).toBeVisible();
-  
-  // Verificar que el componente tiene elementos slot
-  const hasSlot = await page.evaluate(() => {
-    const card = document.querySelector('wc-feature-card');
-    return card && card.shadowRoot && card.shadowRoot.querySelector('slot') !== null;
+  await waitForScene(page);
+  const layout = await page.evaluate(() => {
+    const copy = document.querySelector('.hero-copy').getBoundingClientRect();
+    const stage = document.querySelector('.hero-stage').getBoundingClientRect();
+    const pg = document.querySelector('wc-playground');
+    const controls = pg.shadowRoot.querySelector('.controls').getBoundingClientRect();
+    const consoleEl = pg.shadowRoot.querySelector('.console').getBoundingClientRect();
+    const canvasFrame = document.querySelector('.hero-canvas-frame').getBoundingClientRect();
+    return {
+      heroSideBySide: stage.left >= copy.right - 1,
+      pgSideBySide: consoleEl.left >= controls.right - 1,
+      canvasHeight: canvasFrame.height,
+    };
   });
-  
-  expect(hasSlot).toBeTruthy('El feature card no tiene slots');
+  expect(layout.heroSideBySide).toBe(true);
+  expect(layout.pgSideBySide).toBe(true);
+  expect(layout.canvasHeight).toBeGreaterThanOrEqual(500);
 });

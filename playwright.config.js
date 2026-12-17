@@ -1,79 +1,33 @@
-/**
- * Playwright Configuration for Web Components 3D Showcase
- */
+const { defineConfig } = require('@playwright/test');
 
-const { devices } = require('@playwright/test');
-
-/**
- * Configuración de Playwright para tests de Web Components
- * - Headless mode para CI
- * - WebGL/SwiftShader habilitado para renderizado Three.js
- * - Capturas de pantalla para validación visual
- */
-module.exports = {
+module.exports = defineConfig({
   testDir: './tests',
-  testMatch: '**/*.test.js',
-  fullyParallel: true,
-  workers: process.env.CI ? 1 : 4,
-  reporter: [['list'], ['html', { outputFolder: 'playwright-report' }]],
-
-  // Configuración de viewport
-  viewport: { width: 1440, height: 900 },
-
+  testMatch: '**/playwright-test.js',
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  timeout: 60000,
+  expect: { timeout: 10000 },
+  outputDir: './test-results',
   use: {
-    browser: 'chromium',
-
-    // Headless mode para CI
-    headless: process.env.CI ? true : false,
-
-    // Configuración de pantalla para Three.js con SwiftShader
+    baseURL: 'http://127.0.0.1:4193',
+    headless: true,
     viewport: { width: 1440, height: 900 },
-
-    // Ignore HTTPS errors para desarrollo local
     ignoreHTTPSErrors: true,
-
-    // Permitir geolocalización y otros permisos
-    geolocation: null,
-    permissions: ['geolocation', 'camera'],
-
-    // Timeout por defecto
-    timeout: 30000,
-
-    // Emular disability settings
-    isMobile: false,
-
-    // User agent
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    launchOptions: {
+      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    },
   },
-
-  // Proyectos definidos
   projects: [
     {
       name: 'Chromium',
-      use: {
-        ...module.exports.use,
-        browser: 'chromium',
-      },
-    },
-    {
-      name: 'Firefox',
-      use: {
-        ...module.exports.use,
-        browser: 'firefox',
-      },
-    },
-    {
-      name: 'WebKit',
-      use: {
-        ...module.exports.use,
-        browser: 'webkit',
-      },
+      use: { browserName: 'chromium' },
     },
   ],
-
-  // Umbrales de tiempo de espera
-  timeout: 120000,
-
-  // Configuración de output
-  outputDir: './playwright-report',
-};
+  webServer: {
+    command: 'python3 -m http.server 4193 --bind 127.0.0.1',
+    port: 4193,
+    reuseExistingServer: !process.env.CI,
+    timeout: 15000,
+  },
+});

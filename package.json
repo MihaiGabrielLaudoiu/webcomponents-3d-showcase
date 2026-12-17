@@ -1,11 +1,12 @@
 {
   "name": "webcomponents-3d-showcase",
-  "version": "1.0.0",
-  "description": "Web Components 3D Showcase with Three.js, Custom Elements, Shadow DOM, and interactive particle effects",
+  "version": "2.0.0",
+  "description": "Web Components 3D Showcase with Three.js, Custom Elements, Shadow DOM, slots and interactive particle effects",
   "scripts": {
-    "test": "echo 'No test runner configured yet' && exit 0",
-    "test:unit": "echo 'Unit tests would run here'",
+    "test": "npm run test:unit && npm run test:playwright",
+    "test:unit": "node --test tests/unit-test.js",
     "test:playwright": "playwright test",
+    "screenshot": "node scripts/screenshot.js",
     "lint": "echo 'No linter configured'"
   },
   "keywords": [
@@ -19,7 +20,6 @@
   "author": "Mihai Gabriel Laudoiu",
   "license": "AGPL-3.0",
   "devDependencies": {
-    "@playwright/test": "^1.40.0",
-    "eslint": "^8.55.0"
+    "@playwright/test": "^1.57.0"
   }
 }

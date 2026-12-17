@@ -1,209 +1,339 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mihai Gabriel Laudoiu - Web Components 3D Showcase</title>
-  <meta name="description" "content="Web Components 3D Showcase with Three.js, Custom Elements, Shadow DOM, and interactive particle effects" />
-  <link rel="icon" type="image/svg+xml" "/favicon.ico" />
-
-  <!-- Tailwind CSS CDN for styling -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Three.js via CDN -->
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module",
-        "three/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls",
-        "three/addons/stars/Stars.js": "https://unpkg.com/three@0.160.0/examples/jsm/lights/Stars.js"
-      }
-    }
-  </script>
-
+  <title>Web Components 3D Showcase · Mihai Gabriel Laudoiu</title>
+  <meta name="description" content="Showcase de Web Components nativos (Custom Elements, Shadow DOM, slots) con Three.js local y escena 3D interactiva." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2338bdf8'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='Arial' font-weight='bold' font-size='13' fill='%2306121f'%3EMGL%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #0a0a0f;
-      --bg-secondary: #12121a;
-      --fg: #e8e8f0;
-      --muted: #6b6b80;
-      --accent: #00d4aa;
-      --accent-dim: #00a88a;
-      --card: #1a1a24;
-      --border: #2a2a3a;
-      --glow: rgba(0, 212, 170, 0.4);
+      --bg: #0b1017;
+      --bg-elevated: #0f1622;
+      --fg: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --glow: rgba(56, 189, 248, 0.33);
+      --border: rgba(148, 163, 184, 0.16);
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--fg);
       margin: 0;
       min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 70% 45% at 12% 0%, rgba(56, 189, 248, 0.14), transparent 65%),
+        radial-gradient(ellipse 55% 40% at 88% 18%, rgba(167, 139, 250, 0.13), transparent 65%),
+        radial-gradient(ellipse 50% 35% at 50% 100%, rgba(52, 211, 153, 0.06), transparent 70%);
+      background-attachment: fixed;
+      color: var(--fg);
+      -webkit-font-smoothing: antialiased;
     }
-
-    /* Cyberpunk background effect */
-    .bg-pattern {
+    .bg-grid {
       position: fixed;
       inset: 0;
-      background-image: 
-        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0, 212, 170, 0.12), transparent),
-        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0, 100, 180, 0.08), transparent),
-        radial-gradient(ellipse 50% 30% at 50% 50%, rgba(100, 0, 150, 0.05), transparent);
       pointer-events: none;
-      z-index: -1;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 80%);
     }
-
-    .grid-overlay {
-      position: fixed;
-      inset: 0;
-      background-image: 
-        linear-gradient(var(--border) 1px, transparent) center/calc(100vw/4px) calc(100vh/4px),
-        linear-gradient(90deg, var(--border) 1px, transparent) center/calc(100vw/4px) calc(100vh/4px);
-      opacity: 0.15;
-      pointer-events: none;
-      z-index: -1;
+    wc-navbar, main, section, wc-credits-footer { position: relative; z-index: 1; }
+    .wrap {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 20px;
     }
-
-    .navbar {
-      background: linear-gradient(135deg, var(--bg-secondary), var(--bg));
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 40px;
+      align-items: center;
+      padding: 44px 0 34px;
     }
-
-    .nav-link {
-      position: relative;
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .eyebrow .spark {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    h1 {
+      margin: 18px 0 14px;
+      font-size: clamp(2.35rem, 4.6vw, 3.65rem);
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      font-weight: 800;
+    }
+    h1 .grad {
+      background: linear-gradient(115deg, #e2e8f0 10%, #38bdf8 55%, #a78bfa 95%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 0 0 22px;
+      max-width: 46ch;
+      font-size: 15.5px;
+      line-height: 1.65;
       color: var(--muted);
-      text-decoration: none;
-      transition: color 0.3s ease;
     }
+    .subtitle strong { color: #e2e8f0; font-weight: 600; }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+    }
+    .badge i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 18px;
+      border-radius: 11px;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(120deg, var(--accent), #7dd3fc);
+      color: #06121f;
+      box-shadow: 0 10px 26px rgba(56, 189, 248, 0.25);
+    }
+    .btn-primary:hover { box-shadow: 0 14px 34px rgba(56, 189, 248, 0.35); }
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.08);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+    .btn-ghost:hover { background: rgba(148, 163, 184, 0.14); }
 
-    .nav-link::after {
+    .hero-stage {
+      position: relative;
+      padding: 9px;
+      border-radius: 26px;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.28), rgba(167, 139, 250, 0.18) 45%, rgba(148, 163, 184, 0.08));
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(148, 163, 184, 0.1);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .hero-stage::before {
       content: "";
       position: absolute;
-      bottom: -4px;
-      left: 0;
-      width: 0;
-      height: 2px;
-      background: var(--accent);
-      transition: width 0.3s ease;
+      inset: -18px;
+      border-radius: 34px;
+      background: radial-gradient(circle at 50% 50%, var(--glow), transparent 68%);
+      opacity: 0.55;
+      filter: blur(24px);
+      z-index: -1;
+      pointer-events: none;
     }
-
-    .nav-link:hover {
-      color: var(--fg);
-    }
-
-    .nav-link:hover::after {
-      width: 100%;
-    }
-
-    .component-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.5rem;
-      transition: transform 0.3s ease, box-shadow 0.3s ease;
-    }
-
-    .component-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-    }
-
-    .three-container {
-      background: var(--bg-secondary);
-      border-radius: 8px;
+    .hero-canvas-frame {
+      height: 520px;
+      border-radius: 18px;
       overflow: hidden;
+      background: #070b14;
+    }
+    .hero-canvas-frame wc-three-hero {
+      display: block;
+      width: 100%;
+      height: 520px;
     }
 
-    .controls-panel {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1rem;
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
     }
-
-    /* Custom element styling */
-    wc-navbar, wc-three-hero, wc-playground, wc-feature-card, wc-credits-footer {
-      isolation: isolate;
+    .section-head h2 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.02em;
     }
-
-    /* Reduced motion */
+    .section-head p {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .section-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .playground-section { padding: 8px 0 34px; }
+    #features { padding: 10px 0 44px; }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1024px) {
+      .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 30px; }
+      .cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .hero-canvas-frame, .hero-canvas-frame wc-three-hero { height: 380px; }
+      .cards-grid { grid-template-columns: 1fr; }
+    }
     @media (prefers-reduced-motion: reduce) {
-      * {
-        transition: none !important;
-        animation: none !important;
-      }
+      * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
     }
   </style>
 </head>
 <body>
-  <!-- Background pattern -->
-  <div class="bg-pattern"></div>
-  <div class="grid-overlay"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
 
-  <!-- Navigation Bar -->
   <wc-navbar></wc-navbar>
 
-  <!-- Main Content -->
-  <main class="max-w-7xl mx-auto py-8 px-4">
-    <div class="grid lg:grid-cols-12 gap-6">
+  <main id="inicio">
+    <div class="wrap">
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="spark"></span>Native Web Components · Three.js</span>
+          <h1>Web Components <span class="grad">3D Showcase</span></h1>
+          <p class="subtitle">
+            Demostración técnica de <strong>Custom Elements</strong>, <strong>Shadow DOM</strong> y
+            <strong>slots</strong> nativos combinados con una escena <strong>Three.js</strong> interactiva,
+            iluminación dinámica y partículas con profundidad. Sin frameworks y sin CDN externos.
+          </p>
+          <div class="badges">
+            <span class="badge"><i></i>Custom Elements v1</span>
+            <span class="badge"><i></i>Shadow DOM encapsulado</span>
+            <span class="badge"><i></i>Slots con nombre</span>
+            <span class="badge"><i></i>observedAttributes reactivos</span>
+            <span class="badge"><i></i>Three.js local r160</span>
+          </div>
+          <div class="actions">
+            <a class="btn btn-primary" href="#playground">Explorar el playground</a>
+            <a class="btn btn-ghost" href="#features">Ver características</a>
+          </div>
+        </div>
 
-      <!-- Three.js Hero Section -->
-      <div class="col-span-12 lg:col-8">
-        <wc-three-hero></wc-three-hero>
+        <div class="hero-stage">
+          <div class="hero-canvas-frame">
+            <wc-three-hero color="#38bdf8" speed="1" wireframe="false" particle-density="0.5" geometry="torusknot"></wc-three-hero>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="wrap playground-section" id="playground">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Laboratorio en vivo</div>
+          <h2>Playground reactivo</h2>
+          <p>Cambia atributos y observa cómo se actualiza la escena y la consola de CustomEvents.</p>
+        </div>
       </div>
+      <wc-playground></wc-playground>
+    </div>
 
-      <!-- Playground Controls -->
-      <div class="col-span-12 lg:col-4">
-        <wc-playground></wc-playground>
+    <div class="wrap" id="features">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Arquitectura</div>
+          <h2>Web Components nativos en acción</h2>
+          <p>Cada componente encapsula su plantilla, estilos y estado en Shadow DOM.</p>
+        </div>
       </div>
+      <div class="cards-grid">
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="4" cy="7" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="17" r="1.2"/></svg>
+          <h3 slot="title">Custom Elements</h3>
+          <p slot="description">Ciclo de vida completo (connectedCallback, disconnectedCallback, attributeChangedCallback) con observedAttributes para estado reactivo.</p>
+          <code slot="code">&lt;wc-three-hero color="#38bdf8"&gt;</code>
+        </wc-feature-card>
 
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v6c0 4.2-2.8 7.1-8 8-5.2-.9-8-3.8-8-8V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+          <h3 slot="title">Shadow DOM</h3>
+          <p slot="description">Árbol DOM y estilos encapsulados en cada componente: sin fugas de CSS y con variables CSS heredadas para el theming.</p>
+          <code slot="code">this.attachShadow({ mode: 'open' });</code>
+        </wc-feature-card>
+
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="3.5" ry="8"/><path d="M4 12h16"/></svg>
+          <h3 slot="title">Shadow DOM + Slots</h3>
+          <p slot="description">Composición declarativa con slots con nombre (<code>icon</code>, <code>title</code>, <code>description</code>, <code>code</code>) y contenido fallback.</p>
+          <code slot="code">&lt;slot name="description"&gt;…&lt;/slot&gt;</code>
+        </wc-feature-card>
+
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7L12 2z"/><path d="M12 22V12M3.5 7L12 12l8.5-5"/></svg>
+          <h3 slot="title">Three.js WebGL</h3>
+          <p slot="description">Escena con TorusKnot, Icosahedron y Octahedron, malla sólida + wireframe dual, luces de color, anillos orbitales y 700–1500 partículas.</p>
+          <code slot="code">renderer.render(scene, camera);</code>
+        </wc-feature-card>
+
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V9M10 18V5M16 18v-6M22 18H2"/><circle cx="16" cy="9" r="1.5"/></svg>
+          <h3 slot="title">CustomEvents</h3>
+          <p slot="description">El playground emite <code>attributechange</code> y <code>playground-state</code> con bubbles + composed para cruzar Shadow DOM y sincronizar la escena.</p>
+          <code slot="code">dispatchEvent(new CustomEvent('attributechange'))</code>
+        </wc-feature-card>
+
+        <wc-feature-card>
+          <svg slot="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
+          <h3 slot="title">Interacción 3D</h3>
+          <p slot="description">Rotación al arrastrar con inercia, parallax suave al mover el ratón y HUD en vivo con FPS y estado WebGL sobre el canvas.</p>
+          <code slot="code">canvas.addEventListener('pointerdown', …)</code>
+        </wc-feature-card>
+      </div>
     </div>
   </main>
 
-  <!-- Feature Cards Section -->
-  <section class="my-12">
-    <div class="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <wc-feature-card titulo="Custom Elements" icon="🏗️">
-        <div>Standard HTML Custom Elements with lifecycle callbacks (connectedCallback, disconnectedCallback, attributeChangedCallback)</div>
-      </wc-feature-card>
-
-      <wc-feature-card titulo="Shadow DOM" icon="🛡️">
-        <div>Encapsulated DOM tree with scoped styles, preventing CSS leakage</div>
-      </wc-feature-card>
-
-      <wc-feature-card titulo="Three.js Integration" icon="🎮">
-        <div>Native Web Components wrapping Three.js with WebGL fallback and attribute-driven controls</div>
-      </wc-feature-card>
-    </div>
-  </section>
-
-  <!-- Credits Footer -->
   <wc-credits-footer></wc-credits-footer>
 
-  <!-- JavaScript Modules -->
-  <script type="module" src="/components/navbar.js"></script>
-  <script type="module" src="/components/three-hero.js"></script>
-  <script type="module" src="/components/playground.js"></script>
-  <script type="module" src="/components/feature-card.js"></script>
-  <script type="module" src="/components/credits-footer.js"></script>
-
-  <!-- Initialize custom elements -->
-  <script type="module">
-    // Wait for all custom elements to be defined
-    document.fonts.load('18px "Segoe UI", system-ui').then(() => {
-      customElements.define('wc-navbar', Navbar);
-      customElements.define('wc-three-hero', ThreeHero);
-      customElements.define('wc-playground', Playground);
-      customElements.define('wc-feature-card', FeatureCard);
-      customElements.define('wc-credits-footer', CreditsFooter);
-    });
-  </script>
+  <script type="module" src="./components/navbar.js"></script>
+  <script type="module" src="./components/three-hero.js"></script>
+  <script type="module" src="./components/playground.js"></script>
+  <script type="module" src="./components/feature-card.js"></script>
+  <script type="module" src="./components/credits-footer.js"></script>
 </body>
 </html>

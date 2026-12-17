@@ -12,7 +12,7 @@
 
 ## 🌟 Overview
 
-This project showcases **native Web Components** technology combined with **Three.js** for interactive 3D graphics, all in a single `index.html` file with modular JavaScript. No build step required - pure ESM CDN imports.
+This project showcases **native Web Components** technology combined with **Three.js** for interactive 3D graphics, all in a single `index.html` file with modular JavaScript. No build step required - local ES modules and a vendored copy of Three.js (no external CDN).
 
 ## 📦 Features
 
@@ -35,7 +35,7 @@ open http://localhost:8000
 ## 📁 Project Structure
 
 ```
-/tmp/webcomponents-3d-showcase/
+webcomponents-3d-showcase/
 ├── index.html          # Main page with all Web Components
 ├── components/
 │   ├── navbar.js       # wc-navbar component
@@ -58,9 +58,9 @@ open http://localhost:8000
 ## 🛠️ Technical Stack
 
 - **Web Components Native**: Custom Elements API, Shadow DOM, `<template>`, slots, `observedAttributes`, `attributeChangedCallback`, lifecycle hooks
-- **Three.js**: 3D graphics via ESM CDN import with WebGL fallback
-- **ES Modules**: No build step, direct CDN imports
-- **Tailwind CSS**: Via CDN for styling
+- **Three.js**: local ESM import from `vendor/three/three.module.min.js` (offline, no CDN)
+- **ES Modules**: No build step, local vendor imports
+- **Native CSS**: CSS variables and encapsulated Shadow DOM (no Tailwind CDN)
 - **Playwright**: End-to-end testing
 - **GitHub Actions**: Continuous Integration
 
@@ -82,7 +82,7 @@ Each component follows the same pattern:
 Serve the directory and open `http://localhost:8000`:
 
 ```bash
-cd /tmp/webcomponents-3d-showcase
+cd webcomponents-3d-showcase
 python3 -m http.server
 # Then open: http://localhost:8000
 ```
@@ -93,7 +93,16 @@ Interact with the playground to change:
 - **Modo wireframe** - Toggle wireframe mode
 - **Densidad de partículas** - Adjust particle density
 
+## 🧪 Tests
+
+```bash
+npm ci
+npx playwright install chromium
+npm test   # unit (node --test) + Playwright con WebGL/SwiftShader
+```
+
 ## 📜 License
+
 
 **AGPL-3.0** - See the [LICENSE](LICENSE) file for details.
 

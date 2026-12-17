@@ -12,7 +12,7 @@
 
 ## 🌟 Descripción general
 
-Este proyecto muestra la tecnología **Web Components nativa** combinada con **Three.js** para gráficos 3D interactivos, todo en un solo archivo `index.html` con módulos JavaScript modulares. No se requiere paso de compilación - importaciones ESM puros.
+Este proyecto muestra la tecnología **Web Components nativa** combinada con **Three.js** para gráficos 3D interactivos, todo en un solo archivo `index.html` con módulos JavaScript modulares. No se requiere paso de compilación - módulos ES locales y Three.js incluido en `vendor/` (sin CDN externo).
 
 ## 📦 Características
 
@@ -35,7 +35,7 @@ open http://localhost:8000
 ## 📁 Estructura del proyecto
 
 ```
-/tmp/webcomponents-3d-showcase/
+webcomponents-3d-showcase/
 ├── index.html           # Página principal con todos los Web Components
 ├── components/
 │   ├── navbar.js       # Componente wc-navbar
@@ -59,8 +59,8 @@ open http://localhost:8000
 
 - **Web Components Nativas**: API Custom Elements, Shadow DOM, `<template>`, slots, `observedAttributes`, `attributeChangedCallback`, hooks de lifecycle
 - **Three.js**: Gráficos 3D mediante import ESM con fallback a WebGL
-- **Módulos ESM**: Sin paso de compilación, importaciones directas de CDN
-- **Tailwind CSS**: Via CDN para estilado
+- **Módulos ESM**: Sin paso de compilación, Three.js local en `vendor/`
+- **CSS nativo**: variables CSS y Shadow DOM encapsulado (sin Tailwind CDN)
 - **Playwright**: Tests de extremo a extremo
 - **GitHub Actions**: Integración Continua
 
@@ -82,7 +82,7 @@ Cada componente sigue el mismo patrón:
 Sirve el directorio y abre `http://localhost:8000`:
 
 ```bash
-cd /tmp/webcomponents-3d-showcase
+cd webcomponents-3d-showcase
 python3 -m http.server
 # Luego abre: http://localhost:8000
 ```
@@ -93,7 +93,16 @@ Interactúa con el playground para cambiar:
 - **Modo wireframe** - Alternar modo wireframe
 - **Densidad de partículas** - Ajustar la densidad de partículas
 
+## 🧪 Tests
+
+```bash
+npm ci
+npx playwright install chromium
+npm test   # unit (node --test) + Playwright con WebGL/SwiftShader
+```
+
 ## 📜 Licencia
+
 
 **AGPL-3.0** - Consulta el archivo [LICENSE](LICENSE) para más detalles.
 

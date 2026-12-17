@@ -7,8 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  build:
-    name: Verify Project
+  test:
+    name: Unit + Playwright (WebGL)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -18,61 +18,26 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Check essential files exist
-        run: |
-          missing=0
-          
-          # Check index.html
-          if [ ! -f index.html ]; then
-            echo "❌ index.html missing"
-            missing=1
-          else
-            echo "✅ index.html present"
-          fi
-          
-          # Check LICENSE
-          if [ ! -f LICENSE ]; then
-            echo "❌ LICENSE missing"
-            missing=1
-          else
-            echo "✅ LICENSE present"
-          fi
-          
-          # Check README files
-          for readme in README.md README.es.md; do
-            if [ ! -f "$readme" ]; then
-              echo "❌ $readme missing"
-              missing=1
-            else
-              echo "✅ $readme present"
-            fi
-          done
-          
-          # Check key component files
-          for cmp in components/navbar.js components/three-hero.js components/playground.js components/feature-card.js components/credits-footer.js; do
-            if [ -f "$cmp" ]; then
-              echo "✅ $cmp present"
-            else
-              echo "❌ $cmp missing"
-              missing=1
-            fi
-          done
-          
-          # Check demo.png
-          if [ -f docs/demo.png ]; then
-            echo "✅ docs/demo.png present"
-          else
-            echo "❌ docs/demo.png missing"
-            missing=1
-          fi
-          
-          if [ "$missing" -eq 1 ]; then
-            exit 1
-          fi
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
 
-      - name: Confirm project structure
-        run: echo "🌐 Web Components 3D Showcase"
+      - name: Unit tests (structure, Three.js local, AGPL, slots)
+        run: npm run test:unit
+
+      - name: Playwright tests (real WebGL render with SwiftShader)
+        run: npm run test:playwright
+        env:
+          CI: true
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: ignore
