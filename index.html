@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mihai Gabriel Laudoiu - Web Components 3D Showcase</title>
+  <meta name="description" "content="Web Components 3D Showcase with Three.js, Custom Elements, Shadow DOM, and interactive particle effects" />
+  <link rel="icon" type="image/svg+xml" "/favicon.ico" />
+
+  <!-- Tailwind CSS CDN for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js via CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module",
+        "three/controls/OrbitControls": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls",
+        "three/addons/stars/Stars.js": "https://unpkg.com/three@0.160.0/examples/jsm/lights/Stars.js"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg-secondary: #12121a;
+      --fg: #e8e8f0;
+      --muted: #6b6b80;
+      --accent: #00d4aa;
+      --accent-dim: #00a88a;
+      --card: #1a1a24;
+      --border: #2a2a3a;
+      --glow: rgba(0, 212, 170, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    /* Cyberpunk background effect */
+    .bg-pattern {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0, 212, 170, 0.12), transparent),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0, 100, 180, 0.08), transparent),
+        radial-gradient(ellipse 50% 30% at 50% 50%, rgba(100, 0, 150, 0.05), transparent);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(var(--border) 1px, transparent) center/calc(100vw/4px) calc(100vh/4px),
+        linear-gradient(90deg, var(--border) 1px, transparent) center/calc(100vw/4px) calc(100vh/4px);
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .navbar {
+      background: linear-gradient(135deg, var(--bg-secondary), var(--bg));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-link {
+      position: relative;
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 0.3s ease;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--accent);
+      transition: width 0.3s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--fg);
+    }
+
+    .nav-link:hover::after {
+      width: 100%;
+    }
+
+    .component-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .component-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .three-container {
+      background: var(--bg-secondary);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .controls-panel {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+
+    /* Custom element styling */
+    wc-navbar, wc-three-hero, wc-playground, wc-feature-card, wc-credits-footer {
+      isolation: isolate;
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background pattern -->
+  <div class="bg-pattern"></div>
+  <div class="grid-overlay"></div>
+
+  <!-- Navigation Bar -->
+  <wc-navbar></wc-navbar>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto py-8 px-4">
+    <div class="grid lg:grid-cols-12 gap-6">
+
+      <!-- Three.js Hero Section -->
+      <div class="col-span-12 lg:col-8">
+        <wc-three-hero></wc-three-hero>
+      </div>
+
+      <!-- Playground Controls -->
+      <div class="col-span-12 lg:col-4">
+        <wc-playground></wc-playground>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Feature Cards Section -->
+  <section class="my-12">
+    <div class="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <wc-feature-card titulo="Custom Elements" icon="🏗️">
+        <div>Standard HTML Custom Elements with lifecycle callbacks (connectedCallback, disconnectedCallback, attributeChangedCallback)</div>
+      </wc-feature-card>
+
+      <wc-feature-card titulo="Shadow DOM" icon="🛡️">
+        <div>Encapsulated DOM tree with scoped styles, preventing CSS leakage</div>
+      </wc-feature-card>
+
+      <wc-feature-card titulo="Three.js Integration" icon="🎮">
+        <div>Native Web Components wrapping Three.js with WebGL fallback and attribute-driven controls</div>
+      </wc-feature-card>
+    </div>
+  </section>
+
+  <!-- Credits Footer -->
+  <wc-credits-footer></wc-credits-footer>
+
+  <!-- JavaScript Modules -->
+  <script type="module" src="/components/navbar.js"></script>
+  <script type="module" src="/components/three-hero.js"></script>
+  <script type="module" src="/components/playground.js"></script>
+  <script type="module" src="/components/feature-card.js"></script>
+  <script type="module" src="/components/credits-footer.js"></script>
+
+  <!-- Initialize custom elements -->
+  <script type="module">
+    // Wait for all custom elements to be defined
+    document.fonts.load('18px "Segoe UI", system-ui').then(() => {
+      customElements.define('wc-navbar', Navbar);
+      customElements.define('wc-three-hero', ThreeHero);
+      customElements.define('wc-playground', Playground);
+      customElements.define('wc-feature-card', FeatureCard);
+      customElements.define('wc-credits-footer', CreditsFooter);
+    });
+  </script>
+</body>
+</html>
