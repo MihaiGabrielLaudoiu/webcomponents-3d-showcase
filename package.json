@@ -20,6 +20,6 @@
   "author": "Mihai Gabriel Laudoiu",
   "license": "AGPL-3.0",
   "devDependencies": {
-    "@playwright/test": "^1.57.0"
+    "@playwright/test": "^1.66.1"
   }
 }
